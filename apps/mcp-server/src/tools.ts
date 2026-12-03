@@ -1,25 +1,44 @@
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { addTask, completeTask, listTasks } from './store.js'
+import { registerAppTool } from '@modelcontextprotocol/ext-apps/server'
+import { addTask, completeTask, listTasks, reopenTask } from './store.js'
+import { TODO_VIEW_URI } from './ui.js'
 
-// Every tool returns JSON text. Models handle this fine, and it keeps the
-// contract with the caller (our Hono bridge) trivial to parse.
-const json = (value: unknown) => ({
-  content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }],
-})
+// `content` is the model-facing / text-only fallback. `structuredContent` is
+// what the MCP App view renders. Keeping both means the tools still work in
+// hosts (and with clients) that do not support the UI extension.
+function result(value: unknown, structured?: Record<string, unknown>) {
+  return {
+    content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }],
+    ...(structured ? { structuredContent: structured } : {}),
+  }
+}
+
+function failed(message: string) {
+  return {
+    content: [{ type: 'text' as const, text: message }],
+    isError: true,
+  }
+}
 
 export function registerTools(server: McpServer): void {
-  server.registerTool(
+  registerAppTool(
+    server,
     'list_tasks',
     {
       title: 'List tasks',
       description: 'List every task with its id, title and whether it is done.',
       inputSchema: {},
+      _meta: { ui: { resourceUri: TODO_VIEW_URI } },
     },
-    async () => json(listTasks()),
+    async () => {
+      const tasks = listTasks()
+      return result(tasks, { tasks })
+    },
   )
 
-  server.registerTool(
+  registerAppTool(
+    server,
     'add_task',
     {
       title: 'Add task',
@@ -27,11 +46,16 @@ export function registerTools(server: McpServer): void {
       inputSchema: {
         title: z.string().min(1).describe('Short description of the task'),
       },
+      _meta: { ui: { resourceUri: TODO_VIEW_URI } },
     },
-    async ({ title }) => json(addTask(title)),
+    async ({ title }) => {
+      const task = addTask(title)
+      return result(task, { task, tasks: listTasks() })
+    },
   )
 
-  server.registerTool(
+  registerAppTool(
+    server,
     'complete_task',
     {
       title: 'Complete task',
@@ -39,16 +63,32 @@ export function registerTools(server: McpServer): void {
       inputSchema: {
         id: z.string().describe('The task id, for example "t1"'),
       },
+      _meta: { ui: { visibility: ['model', 'app'] } },
     },
     async ({ id }) => {
       const task = completeTask(id)
-      if (!task) {
-        return {
-          content: [{ type: 'text' as const, text: `No task with id "${id}"` }],
-          isError: true,
-        }
-      }
-      return json(task)
+      if (!task) return failed(`No task with id "${id}"`)
+      return result(task, { task, tasks: listTasks() })
+    },
+  )
+
+  // App-only tool: hidden from the model, but the view can call it. This is
+  // how an inline UI mutates state without going through the LLM.
+  registerAppTool(
+    server,
+    'reopen_task',
+    {
+      title: 'Reopen task',
+      description: 'Mark an existing task as not done. Used by the todo list view.',
+      inputSchema: {
+        id: z.string().describe('The task id, for example "t1"'),
+      },
+      _meta: { ui: { visibility: ['app'] } },
+    },
+    async ({ id }) => {
+      const task = reopenTask(id)
+      if (!task) return failed(`No task with id "${id}"`)
+      return result(task, { task, tasks: listTasks() })
     },
   )
 }

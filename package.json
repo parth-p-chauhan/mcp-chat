@@ -4,10 +4,12 @@
   "type": "module",
   "packageManager": "pnpm@12.26.0",
   "scripts": {
-    "dev": "concurrently -n mcp,api,web -c blue,green,magenta \"pnpm dev:mcp\" \"pnpm dev:api\" \"pnpm dev:web\"",
+    "dev": "pnpm build:ui && concurrently -n mcp,api,web,ui -c blue,green,magenta,yellow \"pnpm dev:mcp\" \"pnpm dev:api\" \"pnpm dev:web\" \"pnpm dev:ui\"",
     "dev:mcp": "pnpm --filter @mcp-poc/mcp-server dev",
     "dev:api": "pnpm --filter @mcp-poc/api dev",
     "dev:web": "pnpm --filter @mcp-poc/web dev",
+    "dev:ui": "pnpm --filter @mcp-poc/mcp-server watch:ui",
+    "build:ui": "pnpm --filter @mcp-poc/mcp-server build:ui",
     "typecheck": "pnpm -r --if-present run typecheck",
     "build": "pnpm -r --if-present run build"
   },

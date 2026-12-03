@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { registerTools } from './tools.js'
+import { registerTodoView } from './ui.js'
 
 const PORT = Number(process.env.PORT ?? 3001)
 
@@ -15,6 +16,7 @@ async function handleMcp(req: IncomingMessage, res: ServerResponse): Promise<voi
   // store.ts, so nothing is lost between requests.
   const server = new McpServer({ name: 'todo-mcp', version: '1.0.0' })
   registerTools(server)
+  registerTodoView(server)
 
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
