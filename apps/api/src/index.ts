@@ -11,6 +11,7 @@ import {
   UI_MIME_TYPE,
 } from './mcp.js'
 import { chat, type ChatMessage } from './llm.js'
+import { buildSandboxCsp, parseCsp, sandboxHtml, sandboxScript } from './sandbox.js'
 
 type Task = {
   id: string
@@ -131,6 +132,25 @@ app.get('/api/mcp/ui-resource', async (c) => {
   } catch (err) {
     return c.json({ error: err instanceof Error ? err.message : 'could not read UI resource' }, 502)
   }
+})
+
+// --- Sandbox ---------------------------------------------------------------
+// A web host must embed MCP Apps through a sandbox on a different origin.
+// The chat UI runs on :5173 and loads this document from :3000.
+
+app.get('/sandbox.html', (c) => {
+  const csp = parseCsp(c.req.query('csp'))
+  c.header('Content-Security-Policy', buildSandboxCsp(csp))
+  c.header('Cache-Control', 'no-store')
+  c.header('X-Content-Type-Options', 'nosniff')
+  return c.html(sandboxHtml)
+})
+
+app.get('/sandbox.js', (c) => {
+  c.header('Content-Type', 'text/javascript; charset=utf-8')
+  c.header('Cache-Control', 'no-store')
+  c.header('X-Content-Type-Options', 'nosniff')
+  return c.body(sandboxScript)
 })
 
 // --- Conversation ----------------------------------------------------------
