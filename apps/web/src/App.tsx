@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, type Task, type ToolCall } from './api'
 import { TaskList } from './components/TaskList.tsx'
 import { Chat } from './components/Chat.tsx'
@@ -18,6 +18,10 @@ export default function App() {
   const [messages, setMessages] = useState<UiMessage[]>([])
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Context published by an MCP App via ui/update-model-context. It is sent
+  // along with the next chat turns until the app replaces it.
+  const [modelContext, setModelContext] = useState<string | null>(null)
+  const sendRef = useRef<(text: string) => Promise<void>>(async () => {})
 
   async function refresh() {
     try {
@@ -52,6 +56,7 @@ export default function App() {
   }
 
   async function send(text: string) {
+    if (sending) return
     setError(null)
     const userMessage: UiMessage = { id: nextId(), role: 'user', content: text }
     const history = [...messages, userMessage]
@@ -59,7 +64,10 @@ export default function App() {
     setSending(true)
 
     try {
-      const result = await api.chat(history.map((m) => ({ role: m.role, content: m.content })))
+      const result = await api.chat(
+        history.map((m) => ({ role: m.role, content: m.content })),
+        modelContext,
+      )
       setMessages((prev) => [
         ...prev,
         {
@@ -78,6 +86,9 @@ export default function App() {
     }
   }
 
+  // Keep the latest closure available to long-lived MCP App handlers.
+  sendRef.current = send
+
   return (
     <div className="app">
       <header className="topbar">
@@ -94,11 +105,19 @@ export default function App() {
 
       <main className="layout">
         <TaskList tasks={tasks} onAdd={addTask} onComplete={completeTask} />
-        <Chat messages={messages} onSend={send} sending={sending} />
+        <Chat
+          messages={messages}
+          onSend={send}
+          sending={sending}
+          onTasksChanged={() => void refresh()}
+          onAppMessage={(text) => void sendRef.current(text)}
+          onModelContext={setModelContext}
+        />
       </main>
 
       <footer className="footer">
         Both the buttons and the assistant call the same MCP tools. One store, two clients.
+        Inline task views are MCP Apps rendered in a sandboxed iframe.
       </footer>
     </div>
   )

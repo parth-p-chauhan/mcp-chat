@@ -5,3 +5,11 @@ packages:
 # needs its postinstall to place the platform binary, so allow just that one.
 allowBuilds:
   esbuild: true
+  # @mcp-ui/server pulls in ext-apps 0.3.1, whose postinstall downloads a Bun
+  # binary for its example build. We only use the library types, so skip it.
+  '@modelcontextprotocol/ext-apps': false
+
+# openai@7.69.0 is what the lockfile pins; allow it through pnpm's
+# minimumReleaseAge supply-chain policy so installs stay reproducible.
+minimumReleaseAgeExclude:
+  - openai@7.69.0
