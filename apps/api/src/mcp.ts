@@ -9,7 +9,7 @@ import type {
 
 const MCP_URL = process.env.MCP_URL ?? 'http://localhost:3001/mcp'
 
-export const UI_EXTENSION = 'io.modelcontextprotocol/ui'
+const UI_EXTENSION = 'io.modelcontextprotocol/ui'
 export const UI_MIME_TYPE = 'text/html;profile=mcp-app'
 
 let clientPromise: Promise<Client> | null = null

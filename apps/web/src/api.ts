@@ -30,8 +30,6 @@ export type UiResource = {
   mimeType: string
   html: string
   csp: unknown
-  permissions: unknown
-  prefersBorder: boolean
 }
 
 export type McpResourceResult = {
@@ -65,11 +63,11 @@ export const api = {
   completeTask: (id: string) =>
     fetch(`/api/tasks/${id}/complete`, { method: 'PATCH' }).then((r) => json<Task>(r)),
 
-  chat: (messages: ChatMessage[], context?: string | null) =>
+  chat: (messages: ChatMessage[]) =>
     fetch('/api/chat', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ messages, context: context ?? undefined }),
+      body: JSON.stringify({ messages }),
     }).then((r) => json<ChatResponse>(r)),
 
   /** Raw tool call used by the MCP App bridge (keeps structuredContent). */

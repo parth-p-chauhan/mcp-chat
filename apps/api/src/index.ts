@@ -23,8 +23,6 @@ type Task = {
 type ResourceUiMeta = {
   ui?: {
     csp?: unknown
-    permissions?: unknown
-    prefersBorder?: boolean
   }
 }
 
@@ -126,8 +124,6 @@ app.get('/api/mcp/ui-resource', async (c) => {
       mimeType: content.mimeType,
       html,
       csp: ui.csp ?? {},
-      permissions: ui.permissions ?? {},
-      prefersBorder: ui.prefersBorder ?? false,
     })
   } catch (err) {
     return c.json({ error: err instanceof Error ? err.message : 'could not read UI resource' }, 502)
@@ -157,12 +153,12 @@ app.get('/sandbox.js', (c) => {
 
 app.post('/api/chat', async (c) => {
   const body = await c.req
-    .json<{ messages?: ChatMessage[]; context?: string }>()
-    .catch(() => ({}) as { messages?: ChatMessage[]; context?: string })
+    .json<{ messages?: ChatMessage[] }>()
+    .catch(() => ({}) as { messages?: ChatMessage[] })
   if (!body.messages?.length) return c.json({ error: 'messages is required' }, 400)
 
   try {
-    return c.json(await chat(body.messages, body.context))
+    return c.json(await chat(body.messages))
   } catch (err) {
     console.error('[api] chat failed:', err)
     return c.json({ error: err instanceof Error ? err.message : 'chat failed' }, 502)

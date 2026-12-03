@@ -18,9 +18,6 @@ export default function App() {
   const [messages, setMessages] = useState<UiMessage[]>([])
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // Context published by an MCP App via ui/update-model-context. It is sent
-  // along with the next chat turns until the app replaces it.
-  const [modelContext, setModelContext] = useState<string | null>(null)
   const sendRef = useRef<(text: string) => Promise<void>>(async () => {})
 
   async function refresh() {
@@ -66,7 +63,6 @@ export default function App() {
     try {
       const result = await api.chat(
         history.map((m) => ({ role: m.role, content: m.content })),
-        modelContext,
       )
       setMessages((prev) => [
         ...prev,
@@ -111,7 +107,6 @@ export default function App() {
           sending={sending}
           onTasksChanged={() => void refresh()}
           onAppMessage={(text) => void sendRef.current(text)}
-          onModelContext={setModelContext}
         />
       </main>
 

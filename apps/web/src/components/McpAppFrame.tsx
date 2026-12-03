@@ -4,11 +4,7 @@ import {
   type McpUiHostCapabilities,
   type SandboxConfig,
 } from '@mcp-ui/client'
-import {
-  ErrorCode,
-  McpError,
-  type ReadResourceResult,
-} from '@modelcontextprotocol/sdk/types.js'
+import type { ReadResourceResult } from '@modelcontextprotocol/sdk/types.js'
 import { api, type ToolResult, type UiResource } from '../api'
 
 type Props = {
@@ -18,7 +14,6 @@ type Props = {
   result: ToolResult
   onTasksChanged: () => void
   onAppMessage: (text: string) => void
-  onModelContext: (text: string | null) => void
 }
 
 // The sandbox proxy runs on the API origin (:3000), not the chat origin
@@ -60,7 +55,6 @@ export function McpAppFrame({
   result,
   onTasksChanged,
   onAppMessage,
-  onModelContext,
 }: Props) {
   const [resource, setResource] = useState<UiResource | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -134,22 +128,6 @@ export function McpAppFrame({
             onOpenLink={async ({ url }) => {
               window.open(url, '_blank', 'noopener,noreferrer')
               return {}
-            }}
-            onFallbackRequest={async (request) => {
-              // AppRenderer has no prop for ui/update-model-context (the app
-              // doesn't use it today), so handle it here for parity.
-              if (request.method === 'ui/update-model-context') {
-                const params = request.params as
-                  | { content?: Array<{ type: string; text?: string }> }
-                  | undefined
-                const text = textFromBlocks(params?.content ?? [])
-                onModelContext(text || null)
-                return {}
-              }
-              throw new McpError(
-                ErrorCode.MethodNotFound,
-                `Unsupported method: ${request.method}`,
-              )
             }}
             onError={(err) => setError(err.message)}
           />

@@ -64,11 +64,10 @@ async function toolsetForModel() {
   }
 }
 
-export async function chat(history: ChatMessage[], context?: string): Promise<ChatResponse> {
+export async function chat(history: ChatMessage[]): Promise<ChatResponse> {
   const { tools, uiByTool } = await toolsetForModel()
   const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [
     { role: 'system', content: SYSTEM_PROMPT },
-    ...(context ? [{ role: 'system' as const, content: `Context from the UI:\n${context}` }] : []),
     ...history.map(
       (m) => ({ role: m.role, content: m.content }) as OpenAI.Chat.ChatCompletionMessageParam,
     ),

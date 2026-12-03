@@ -9,8 +9,6 @@ export const TODO_VIEW_URI = 'ui://todo/list.html'
 
 const VIEW_PATH = fileURLToPath(new URL('../dist/ui/list.html', import.meta.url))
 
-const uiMeta = { prefersBorder: true } as const
-
 /**
  * Serve the todo view as an MCP Apps resource built with `@mcp-ui/server`.
  *
@@ -24,10 +22,7 @@ export function registerTodoView(server: McpServer): void {
     server,
     'Todo list view',
     TODO_VIEW_URI,
-    {
-      description: 'Interactive task list with complete and reopen controls',
-      _meta: { ui: uiMeta },
-    },
+    { description: 'Interactive task list with complete and reopen controls' },
     async () => {
       let html: string
       try {
@@ -42,7 +37,6 @@ export function registerTodoView(server: McpServer): void {
         uri: TODO_VIEW_URI,
         content: { type: 'rawHtml', htmlString: html },
         encoding: 'text',
-        metadata: { ui: uiMeta },
       })
 
       return { contents: [resource] }

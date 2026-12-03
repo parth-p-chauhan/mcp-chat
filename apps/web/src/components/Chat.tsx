@@ -8,7 +8,6 @@ type Props = {
   onSend: (text: string) => Promise<void>
   onTasksChanged: () => void
   onAppMessage: (text: string) => void
-  onModelContext: (text: string | null) => void
 }
 
 export function Chat({
@@ -17,7 +16,6 @@ export function Chat({
   onSend,
   onTasksChanged,
   onAppMessage,
-  onModelContext,
 }: Props) {
   const [draft, setDraft] = useState('')
   const bottom = useRef<HTMLDivElement>(null)
@@ -65,7 +63,6 @@ export function Chat({
                     result={call.rawResult}
                     onTasksChanged={onTasksChanged}
                     onAppMessage={onAppMessage}
-                    onModelContext={onModelContext}
                   />
                 )}
               </div>
