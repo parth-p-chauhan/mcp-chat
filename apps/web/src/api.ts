@@ -1,5 +1,3 @@
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-
 export type Task = {
   id: string
   title: string
@@ -7,15 +5,10 @@ export type Task = {
   createdAt: string
 }
 
-/** The full MCP CallToolResult, forwarded to an MCP App untouched. */
-export type ToolResult = CallToolResult
-
 export type ToolCall = {
   name: string
   args: Record<string, unknown>
   result: unknown
-  rawResult?: ToolResult
-  ui?: { resourceUri: string }
 }
 
 export type ChatResponse = {
@@ -24,13 +17,6 @@ export type ChatResponse = {
 }
 
 export type ChatMessage = { role: 'user' | 'assistant'; content: string }
-
-export type UiResource = {
-  uri: string
-  mimeType: string
-  html: string
-  csp: unknown
-}
 
 export type McpResourceResult = {
   contents: Array<{
@@ -53,16 +39,6 @@ async function json<T>(res: Response): Promise<T> {
 export const api = {
   tasks: () => fetch('/api/tasks').then((r) => json<Task[]>(r)),
 
-  addTask: (title: string) =>
-    fetch('/api/tasks', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ title }),
-    }).then((r) => json<Task>(r)),
-
-  completeTask: (id: string) =>
-    fetch(`/api/tasks/${id}/complete`, { method: 'PATCH' }).then((r) => json<Task>(r)),
-
   chat: (messages: ChatMessage[]) =>
     fetch('/api/chat', {
       method: 'POST',
@@ -70,23 +46,11 @@ export const api = {
       body: JSON.stringify({ messages }),
     }).then((r) => json<ChatResponse>(r)),
 
-  /** Raw tool call used by the MCP App bridge (keeps structuredContent). */
-  mcpCallTool: (name: string, args: Record<string, unknown>) =>
-    fetch('/api/mcp/tools/call', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name, arguments: args }),
-    }).then((r) => json<ToolResult>(r)),
-
-  /** Raw resource read used by the MCP App bridge. */
+  /** Raw resource read used by AppRenderer to load the UI bundle. */
   readMcpResource: (uri: string) =>
     fetch('/api/mcp/resources/read', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ uri }),
     }).then((r) => json<McpResourceResult>(r)),
-
-  /** Normalised `ui://` resource: HTML plus the sandbox metadata. */
-  uiResource: (uri: string) =>
-    fetch(`/api/mcp/ui-resource?uri=${encodeURIComponent(uri)}`).then((r) => json<UiResource>(r)),
 }

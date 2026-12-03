@@ -1,7 +1,6 @@
 import './env.js'
 import OpenAI from 'openai'
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-import { callToolRaw, listTools, resultText, toolUiUri, toolVisibleToModel } from './mcp.js'
+import { callTool, listTools } from './mcp.js'
 
 const MODEL = process.env.LLM_MODEL ?? 'gpt-4o-mini'
 const MAX_STEPS = 6
@@ -24,10 +23,6 @@ export type ToolCallTrace = {
   name: string
   args: Record<string, unknown>
   result: unknown
-  /** Raw MCP result, forwarded to the MCP App view by the browser host. */
-  rawResult: CallToolResult
-  /** Present when the tool declares `_meta.ui.resourceUri`. */
-  ui?: { resourceUri: string }
 }
 
 export type ChatResponse = {
@@ -37,35 +32,29 @@ export type ChatResponse = {
 
 const SYSTEM_PROMPT = `You are the assistant inside a small task manager.
 Use the provided tools to read and change tasks. Prefer doing the action over explaining how to do it.
-After adding or completing a task, call list_tasks once so the inline view shows the updated list.
 Keep replies short and friendly. If you change tasks, confirm what changed.`
 
 /**
  * Tool schemas are discovered from the MCP server at call time, not hardcoded.
  * Adding a tool to the MCP server automatically gives the model access to it.
- * The second map carries the MCP App link separately, so the model never sees
- * UI metadata it cannot use.
  */
-async function toolsetForModel() {
-  const tools = (await listTools()).filter(toolVisibleToModel)
-  return {
-    tools: tools.map((tool) => ({
-      type: 'function' as const,
-      function: {
-        name: tool.name,
-        description: tool.description ?? '',
-        parameters: (tool.inputSchema ?? {
-          type: 'object',
-          properties: {},
-        }) as Record<string, unknown>,
-      },
-    })),
-    uiByTool: new Map(tools.map((tool) => [tool.name, toolUiUri(tool)])),
-  }
+async function toolsForModel() {
+  const tools = await listTools()
+  return tools.map((tool) => ({
+    type: 'function' as const,
+    function: {
+      name: tool.name,
+      description: tool.description ?? '',
+      parameters: (tool.inputSchema ?? {
+        type: 'object',
+        properties: {},
+      }) as Record<string, unknown>,
+    },
+  }))
 }
 
 export async function chat(history: ChatMessage[]): Promise<ChatResponse> {
-  const { tools, uiByTool } = await toolsetForModel()
+  const tools = await toolsForModel()
   const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [
     { role: 'system', content: SYSTEM_PROMPT },
     ...history.map(
@@ -98,34 +87,17 @@ export async function chat(history: ChatMessage[]): Promise<ChatResponse> {
         ? (JSON.parse(call.function.arguments) as Record<string, unknown>)
         : {}
 
-      let rawResult: CallToolResult
       let content: string
+      let result: unknown
       try {
-        rawResult = await callToolRaw(call.function.name, args)
-        content = resultText(rawResult)
+        result = await callTool(call.function.name, args)
+        content = JSON.stringify(result)
       } catch (err) {
         content = err instanceof Error ? err.message : String(err)
-        rawResult = {
-          content: [{ type: 'text', text: content }],
-          isError: true,
-        }
+        result = { error: content }
       }
 
-      let result: unknown = content
-      try {
-        result = JSON.parse(content)
-      } catch {
-        // Tool returned a plain sentence; keep it as the display value.
-      }
-
-      const resourceUri = uiByTool.get(call.function.name)
-      trace.push({
-        name: call.function.name,
-        args,
-        result,
-        rawResult,
-        ...(resourceUri ? { ui: { resourceUri } } : {}),
-      })
+      trace.push({ name: call.function.name, args, result })
       messages.push({ role: 'tool', tool_call_id: call.id, content })
     }
   }

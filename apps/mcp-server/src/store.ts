@@ -33,10 +33,3 @@ export function completeTask(id: string): Task | null {
   task.done = true
   return task
 }
-
-export function reopenTask(id: string): Task | null {
-  const task = tasks.find((t) => t.id === id)
-  if (!task) return null
-  task.done = false
-  return task
-}

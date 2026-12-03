@@ -2,14 +2,7 @@ import './env.js'
 import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
-import {
-  callTool,
-  callToolRaw,
-  listTools,
-  readResource,
-  toolUiUri,
-  UI_MIME_TYPE,
-} from './mcp.js'
+import { callTool, listTools, readResource } from './mcp.js'
 import { chat, type ChatMessage } from './llm.js'
 import { buildSandboxCsp, parseCsp, sandboxHtml, sandboxScript } from './sandbox.js'
 
@@ -18,12 +11,6 @@ type Task = {
   title: string
   done: boolean
   createdAt: string
-}
-
-type ResourceUiMeta = {
-  ui?: {
-    csp?: unknown
-  }
 }
 
 const app = new Hono()
@@ -62,34 +49,12 @@ app.patch('/api/tasks/:id/complete', async (c) => {
 
 app.get('/api/tools', async (c) => {
   const tools = await listTools()
-  return c.json(
-    tools.map((t) => ({
-      name: t.name,
-      description: t.description,
-      uiResourceUri: toolUiUri(t),
-    })),
-  )
+  return c.json(tools.map((t) => ({ name: t.name, description: t.description })))
 })
 
-// --- MCP App bridge --------------------------------------------------------
-// The browser-side AppBridge proxies the view's tool calls and resource reads
-// through these endpoints. The MCP client stays in this process.
-
-app.post('/api/mcp/tools/call', async (c) => {
-  const body = await c.req
-    .json<{ name?: string; arguments?: Record<string, unknown> }>()
-    .catch(() => ({}) as { name?: string; arguments?: Record<string, unknown> })
-
-  if (!body.name) return c.json({ error: 'name is required' }, 400)
-
-  try {
-    // Return the raw CallToolResult (content + structuredContent + isError).
-    // The view needs all three; the typed REST funnel below would drop two.
-    return c.json(await callToolRaw(body.name, body.arguments ?? {}))
-  } catch (err) {
-    return c.json({ error: err instanceof Error ? err.message : 'tools/call failed' }, 502)
-  }
-})
+// --- MCP App resource ------------------------------------------------------
+// The browser-side AppRenderer reads the view HTML through this endpoint. The
+// MCP client stays in this process; the view never calls a tool.
 
 app.post('/api/mcp/resources/read', async (c) => {
   const body = await c.req.json<{ uri?: string }>().catch(() => ({}) as { uri?: string })
@@ -99,34 +64,6 @@ app.post('/api/mcp/resources/read', async (c) => {
     return c.json(await readResource(body.uri))
   } catch (err) {
     return c.json({ error: err instanceof Error ? err.message : 'resources/read failed' }, 502)
-  }
-})
-
-app.get('/api/mcp/ui-resource', async (c) => {
-  const uri = c.req.query('uri')
-  if (!uri) return c.json({ error: 'uri is required' }, 400)
-
-  try {
-    const result = await readResource(uri)
-    const content = result.contents[0]
-    if (!content) return c.json({ error: 'resource has no contents' }, 404)
-    if (content.mimeType !== UI_MIME_TYPE) {
-      return c.json({ error: `unsupported MIME type: ${content.mimeType ?? 'unknown'}` }, 415)
-    }
-
-    const html =
-      'blob' in content ? Buffer.from(content.blob, 'base64').toString('utf8') : content.text
-    const meta = (content._meta ?? {}) as ResourceUiMeta
-    const ui = meta.ui ?? {}
-
-    return c.json({
-      uri: content.uri,
-      mimeType: content.mimeType,
-      html,
-      csp: ui.csp ?? {},
-    })
-  } catch (err) {
-    return c.json({ error: err instanceof Error ? err.message : 'could not read UI resource' }, 502)
   }
 })
 

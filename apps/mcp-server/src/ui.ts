@@ -1,28 +1,28 @@
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { registerAppResource } from '@modelcontextprotocol/ext-apps/server'
-import { createUIResource } from '@mcp-ui/server'
+import { createUIResource, RESOURCE_MIME_TYPE } from '@mcp-ui/server'
 
-/** The `ui://` URI a tool points at via `_meta.ui.resourceUri`. */
+/** The one UI resource this server exposes. */
 export const TODO_VIEW_URI = 'ui://todo/list.html'
 
 const VIEW_PATH = fileURLToPath(new URL('../dist/ui/list.html', import.meta.url))
 
 /**
- * Serve the todo view as an MCP Apps resource built with `@mcp-ui/server`.
+ * Register the read-only todo list as an MCP-UI resource.
  *
- * `createUIResource` sets the `text/html;profile=mcp-app` MIME type and builds
- * the resource payload; we still own the HTML itself. The view is built from
- * `ui/` by `pnpm build:ui`; reading the bundle on demand means a `vite build
- * --watch` in dev is picked up without restarting the server.
+ * The view is built from `ui/` by `pnpm build:ui`; reading the bundle on demand
+ * means a `vite build --watch` in dev is picked up without restarting. The host
+ * loads it directly by URI — no tool points at it.
  */
 export function registerTodoView(server: McpServer): void {
-  registerAppResource(
-    server,
+  server.registerResource(
     'Todo list view',
     TODO_VIEW_URI,
-    { description: 'Interactive task list with complete and reopen controls' },
+    {
+      description: 'Read-only task list',
+      mimeType: RESOURCE_MIME_TYPE,
+    },
     async () => {
       let html: string
       try {

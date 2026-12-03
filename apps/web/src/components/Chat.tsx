@@ -1,22 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { UiMessage } from '../App'
-import { McpAppFrame } from './McpAppFrame.tsx'
 
 type Props = {
   messages: UiMessage[]
   sending: boolean
   onSend: (text: string) => Promise<void>
-  onTasksChanged: () => void
-  onAppMessage: (text: string) => void
 }
 
-export function Chat({
-  messages,
-  sending,
-  onSend,
-  onTasksChanged,
-  onAppMessage,
-}: Props) {
+export function Chat({ messages, sending, onSend }: Props) {
   const [draft, setDraft] = useState('')
   const bottom = useRef<HTMLDivElement>(null)
 
@@ -50,21 +41,9 @@ export function Chat({
           <div key={message.id} className={`msg ${message.role}`}>
             <div className="bubble">{message.content}</div>
             {message.toolCalls?.map((call, i) => (
-              <div key={i} className="tool-call">
-                <div className="tool-chip">
-                  <code>{call.name}</code>
-                  <span>{summarize(call.args)}</span>
-                </div>
-                {call.ui?.resourceUri && call.rawResult && (
-                  <McpAppFrame
-                    resourceUri={call.ui.resourceUri}
-                    toolName={call.name}
-                    args={call.args}
-                    result={call.rawResult}
-                    onTasksChanged={onTasksChanged}
-                    onAppMessage={onAppMessage}
-                  />
-                )}
+              <div key={i} className="tool-chip">
+                <code>{call.name}</code>
+                <span>{summarize(call.args)}</span>
               </div>
             ))}
           </div>

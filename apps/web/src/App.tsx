@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api, type Task, type ToolCall } from './api'
-import { TaskList } from './components/TaskList.tsx'
+import { McpAppFrame } from './components/McpAppFrame.tsx'
 import { Chat } from './components/Chat.tsx'
 
 export type UiMessage = {
@@ -18,7 +18,6 @@ export default function App() {
   const [messages, setMessages] = useState<UiMessage[]>([])
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const sendRef = useRef<(text: string) => Promise<void>>(async () => {})
 
   async function refresh() {
     try {
@@ -32,26 +31,6 @@ export default function App() {
     void refresh()
   }, [])
 
-  async function addTask(title: string) {
-    setError(null)
-    try {
-      await api.addTask(title)
-      await refresh()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not add task')
-    }
-  }
-
-  async function completeTask(id: string) {
-    setError(null)
-    try {
-      await api.completeTask(id)
-      await refresh()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not complete task')
-    }
-  }
-
   async function send(text: string) {
     if (sending) return
     setError(null)
@@ -61,9 +40,7 @@ export default function App() {
     setSending(true)
 
     try {
-      const result = await api.chat(
-        history.map((m) => ({ role: m.role, content: m.content })),
-      )
+      const result = await api.chat(history.map((m) => ({ role: m.role, content: m.content })))
       setMessages((prev) => [
         ...prev,
         {
@@ -73,7 +50,7 @@ export default function App() {
           toolCalls: result.toolCalls,
         },
       ])
-      // Tools may have changed the tasks, so pull the fresh list.
+      // Tools may have changed the tasks, so refresh the MCP App list.
       await refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'The assistant did not answer')
@@ -81,9 +58,6 @@ export default function App() {
       setSending(false)
     }
   }
-
-  // Keep the latest closure available to long-lived MCP App handlers.
-  sendRef.current = send
 
   return (
     <div className="app">
@@ -100,19 +74,12 @@ export default function App() {
       {error && <div className="error">{error}</div>}
 
       <main className="layout">
-        <TaskList tasks={tasks} onAdd={addTask} onComplete={completeTask} />
-        <Chat
-          messages={messages}
-          onSend={send}
-          sending={sending}
-          onTasksChanged={() => void refresh()}
-          onAppMessage={(text) => void sendRef.current(text)}
-        />
+        <McpAppFrame tasks={tasks} />
+        <Chat messages={messages} onSend={send} sending={sending} />
       </main>
 
       <footer className="footer">
-        Both the buttons and the assistant call the same MCP tools. One store, two clients.
-        Inline task views are MCP Apps rendered in a sandboxed iframe.
+        The task list is a read-only MCP App. The assistant still calls the same MCP tools.
       </footer>
     </div>
   )
