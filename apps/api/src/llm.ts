@@ -37,6 +37,7 @@ export type ChatResponse = {
 
 const SYSTEM_PROMPT = `You are the assistant inside a small task manager.
 Use the provided tools to read and change tasks. Prefer doing the action over explaining how to do it.
+After adding or completing a task, call list_tasks once so the inline view shows the updated list.
 Keep replies short and friendly. If you change tasks, confirm what changed.`
 
 /**

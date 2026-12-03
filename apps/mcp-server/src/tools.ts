@@ -46,7 +46,7 @@ export function registerTools(server: McpServer): void {
       inputSchema: {
         title: z.string().min(1).describe('Short description of the task'),
       },
-      _meta: { ui: { resourceUri: TODO_VIEW_URI } },
+      _meta: { ui: { visibility: ['model', 'app'] } },
     },
     async ({ title }) => {
       const task = addTask(title)
